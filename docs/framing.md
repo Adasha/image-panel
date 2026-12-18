@@ -4,7 +4,7 @@ How to control which part of an image shows in the panel, beyond the basic `fit`
 
 ## Focal point
 
-`focalPoint` marks the part of an image that matters, so cropping and motion keep it in view:
+`focalPoint` marks the most important part of an image, so cropping and motion keep it in view. Specify a `focalRange` to also keep an area around the focalPoint in view:
 
 ```html
 <image-panel src="slideshow.json" motion="random" focal-range="30%">
