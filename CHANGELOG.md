@@ -21,7 +21,7 @@ All notable changes to image-panel are recorded here. The format follows [Keep a
 
 ## [0.8.0] - 2026-11-14
 
-A ground-up rewrite. Most of the API has changed: see [Migrating from 0.3](README.md#migrating-from-03).
+A ground-up rewrite. Most of the API has changed: see [Migrating from 0.3](docs/migrating.md).
 
 ### Added
 
