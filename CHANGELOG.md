@@ -4,6 +4,8 @@ All notable changes to image-panel are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-29
+
 ### Fixed
 
 - Malformed easings, and image files with malformed XMP metadata, could freeze the page while they were searched. Both searches now take time proportional to the input's length.
@@ -58,6 +60,7 @@ A ground-up rewrite. Most of the API has changed: see [Migrating from 0.3](docs/
 
 The original component, before the rewrite. These versions were not tagged.
 
-[Unreleased]: https://github.com/Adasha/image-panel/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/Adasha/image-panel/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/Adasha/image-panel/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Adasha/image-panel/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Adasha/image-panel/releases/tag/v0.8.0
