@@ -167,10 +167,16 @@ function scan(bytes)
 function parseXmp(bytes)
 {
     // Single-byte decoding keeps string offsets equal to byte offsets
-    const match = /<x:x[ma]pmeta[\s\S]*?<\/x:x[ma]pmeta>/.exec(latin1.decode(bytes));
-    if (!match) return null;
+    const text = latin1.decode(bytes);
+    const start = text.search(/<x:x[ma]pmeta/);
+    if (start < 0) return null;
 
-    const xml = decode(bytes.subarray(match.index, match.index + match[0].length));
+    // Two searches rather than one pattern, which would be quadratic for a file full of unclosed tags
+    const close = /<\/x:x[ma]pmeta>/g;
+    close.lastIndex = start;
+    if (!close.test(text)) return null;
+
+    const xml = decode(bytes.subarray(start, close.lastIndex));
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
     return doc.querySelector('parsererror') ? null : doc;
 }

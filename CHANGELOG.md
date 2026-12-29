@@ -4,6 +4,10 @@ All notable changes to image-panel are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- Malformed easings, and image files with malformed XMP metadata, could freeze the page while they were searched. Both searches now take time proportional to the input's length.
+
 ## [0.9.0] - 2026-11-17
 
 ### Added

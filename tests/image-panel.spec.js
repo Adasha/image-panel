@@ -1515,6 +1515,15 @@ test.describe('metadata', () => {
         expect(await second).toMatchObject({title: 'Headline', description: 'Exif description', copyright: 'Photographer, Editor', alt: 'Headline'});
     });
 
+    test('ignores XMP that is never closed', async ({page}) => {
+        const unclosed = segment(0xE1, Buffer.from('<x:xmpmeta'.repeat(6000)));
+        await serve(page, {'lake.jpg': jpeg(unclosed, iptc([5, 'Lake']))});
+        const panel = await mount(page, '<image-panel metadata transition-duration="0"></image-panel>');
+        const slide = loaded(panel);
+        await setConfig(panel, ['/meta/lake.jpg']);
+        expect(await slide).toMatchObject({title: 'Lake', alt: 'Lake'});
+    });
+
     test('reads XMP and EXIF from PNGs', async ({page}) => {
         const itxt = Buffer.concat([Buffer.from('XML:com.adobe.xmp\0\0\0\0\0'), Buffer.from(xmpPacket(
             '<dc:title><rdf:Alt><rdf:li xml:lang="x-default">Pixel</rdf:li></rdf:Alt></dc:title>'))]);

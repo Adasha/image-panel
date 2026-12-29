@@ -151,13 +151,14 @@ function invert3([a, b, c, d, e, f, g, h, i])
 export function clampEasing(easing)
 {
     const clamp = value => Math.min(1, Math.max(0, value));
+    // Arguments exclude `(` as well as `)`, so an unclosed function can't make the search quadratic
     return easing
-        .replace(/cubic-bezier\(([^)]*)\)/g, (match, args) => {
+        .replace(/cubic-bezier\(([^()]*)\)/g, (match, args) => {
             const [x1, y1, x2, y2] = args.split(',').map(Number);
             return `cubic-bezier(${x1}, ${clamp(y1)}, ${x2}, ${clamp(y2)})`;
         })
         // Each stop is an output number and up to two percentages, in either order
-        .replace(/linear\(([^)]*)\)/g, (match, args) => `linear(${args
+        .replace(/linear\(([^()]*)\)/g, (match, args) => `linear(${args
             .split(',')
             .map(stop => stop.trim().split(/\s+/).map(part => (part === '' || Number.isNaN(Number(part)) ? part : clamp(Number(part)))).join(' '))
             .join(', ')})`);
