@@ -1093,6 +1093,8 @@ test.describe('focal point', () => {
 
     test('random motion zooms about the focal point, keeping it as central as it can', async ({page}) => {
         const panel = await mount(page, `<image-panel autoplay interval="5000" transition-duration="0" motion="random"></image-panel>`);
+        // The transforms are rounded, which can take an edge up to 0.0003 of the panel (0.12px) inside it
+        const ROUNDING = 0.0004;
         const landings = async () => {
             const {origin, keyframes} = await frameOf(panel);
             const [ox, oy] = origin.split(' ').map(value => parseFloat(value));
@@ -1125,7 +1127,7 @@ test.describe('focal point', () => {
             {
                 expect(x).toBeCloseTo(0.5, 3);
                 expect(y).toBeCloseTo(0.1 * scale - (scale - 1) * 0.05, 3);
-                expect(spare).toBeGreaterThanOrEqual(-0.0001);
+                expect(spare).toBeGreaterThanOrEqual(-ROUNDING);
             }
         }
 
@@ -1138,7 +1140,7 @@ test.describe('focal point', () => {
             {
                 expect(Math.abs(x - 0.5)).toBeLessThanOrEqual(0.2001);
                 expect(y).toBeCloseTo(0.5, 3);
-                expect(spare).toBeGreaterThanOrEqual(-0.0001);
+                expect(spare).toBeGreaterThanOrEqual(-ROUNDING);
             }
         }
         expect(await uncovered(panel, 20)).toEqual([]);
