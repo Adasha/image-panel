@@ -89,4 +89,19 @@ test.describe('authoring entry point', () => {
         expect(authoring.parseFocalPoint('25% 40%')).toEqual([0.25, 0.4]);
         expect(authoring.parseFocalRange('40% 10%')).toEqual([0.4, 0.1]);
     });
+
+    test('clamps easing overshoot, without slowing down on unclosed functions', async () => {
+        const {clampEasing} = await import('image-panel/authoring');
+        expect(clampEasing('cubic-bezier(0.3, 1.5, 0.6, -1)')).toBe('cubic-bezier(0.3, 1, 0.6, 0)');
+        expect(clampEasing('linear(0, 1.2 60%, 1)')).toBe('linear(0, 1 60%, 1)');
+        expect(clampEasing('cubic-bezier(calc(1 / 2), 0, 1, 1)')).toBe('cubic-bezier(calc(1 / 2), 0, 1, 1)');
+
+        // Takes seconds if the search is quadratic, and about a millisecond if not
+        for (const unclosed of ['cubic-bezier('.repeat(20_000), 'linear('.repeat(40_000)])
+        {
+            const start = performance.now();
+            expect(clampEasing(unclosed) === unclosed).toBe(true);
+            expect(performance.now() - start).toBeLessThan(500);
+        }
+    });
 });

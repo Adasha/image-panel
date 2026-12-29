@@ -279,28 +279,38 @@ test.describe('navigation', () => {
 
     test('fires slidechangeend once the transition finishes', async ({page}) => {
         const panel = await mount(page, '<image-panel transition-duration="200"></image-panel>');
-        await setConfig(panel, IMAGES);
-        await expect.poll(() => panel.evaluate(el => el.shadowRoot.querySelectorAll('.slide').length)).toBe(1);
-
         await record(panel, 'slidechange', 'slidechangeend');
-        await panel.evaluate(el => el.next());
+        await setConfig(panel, IMAGES);
+        // The first slide's transition has to finish too, or its slidechangeend may come after next()
         await expect.poll(async () => (await events(page)).length).toBe(2);
 
-        expect((await events(page)).map(e => [e.type, e.detail.index])).toEqual([['slidechange', 1], ['slidechangeend', 1]]);
+        await panel.evaluate(el => el.next());
+        await expect.poll(async () => (await events(page)).length).toBe(4);
+
+        expect((await events(page)).map(e => [e.type, e.detail.index])).toEqual([
+            ['slidechange', 0], ['slidechangeend', 0],
+            ['slidechange', 1], ['slidechangeend', 1],
+        ]);
     });
 
     test('skips slidechangeend for an interrupted transition', async ({page}) => {
-        const panel = await mount(page, '<image-panel transition-duration="300"></image-panel>');
-        await setConfig(panel, IMAGES);
-        await expect.poll(() => panel.evaluate(el => el.shadowRoot.querySelectorAll('.slide').length)).toBe(1);
-
+        const panel = await mount(page, '<image-panel transition-duration="1000"></image-panel>');
         await record(panel, 'slidechange', 'slidechangeend');
-        await panel.evaluate(el => el.next());
-        await expect.poll(async () => (await events(page)).length).toBe(1);
-        await panel.evaluate(el => el.next());
-        await expect.poll(async () => (await events(page)).some(e => e.type === 'slidechangeend')).toBe(true);
+        await setConfig(panel, IMAGES);
+        // The first slide's transition has to finish too, or its slidechangeend may come after next()
+        await expect.poll(async () => (await events(page)).length).toBe(2);
 
-        expect((await events(page)).map(e => [e.type, e.detail.index])).toEqual([['slidechange', 1], ['slidechange', 2], ['slidechangeend', 2]]);
+        // Interrupted from the event itself, as polling for it can miss the transition when the browser is busy
+        await panel.evaluate(el => {
+            el.addEventListener('slidechange', () => el.next(), {once: true});
+            el.next();
+        });
+        await expect.poll(async () => (await events(page)).length).toBe(5);
+
+        expect((await events(page)).map(e => [e.type, e.detail.index])).toEqual([
+            ['slidechange', 0], ['slidechangeend', 0],
+            ['slidechange', 1], ['slidechange', 2], ['slidechangeend', 2],
+        ]);
     });
 
     test('fades the outgoing slide out while the next fades in', async ({page}) => {
@@ -1513,6 +1523,15 @@ test.describe('metadata', () => {
 
         expect(await first).toMatchObject({title: 'Café', description: 'Résumé', creator: 'Ada, Grace', copyright: 'Photographer, Editor'});
         expect(await second).toMatchObject({title: 'Headline', description: 'Exif description', copyright: 'Photographer, Editor', alt: 'Headline'});
+    });
+
+    test('ignores XMP that is never closed', async ({page}) => {
+        const unclosed = segment(0xE1, Buffer.from('<x:xmpmeta'.repeat(6000)));
+        await serve(page, {'lake.jpg': jpeg(unclosed, iptc([5, 'Lake']))});
+        const panel = await mount(page, '<image-panel metadata transition-duration="0"></image-panel>');
+        const slide = loaded(panel);
+        await setConfig(panel, ['/meta/lake.jpg']);
+        expect(await slide).toMatchObject({title: 'Lake', alt: 'Lake'});
     });
 
     test('reads XMP and EXIF from PNGs', async ({page}) => {
