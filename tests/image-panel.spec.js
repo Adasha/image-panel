@@ -1240,6 +1240,38 @@ test.describe('playback', () => {
         await expect.poll(() => currentIndex(panel)).toBe(1);
     });
 
+    // The browser counts touching edges as intersecting, so a panel on the page next door isn't "out of view" by itself
+    test('holds when scrolled out of a container, with its edge still touching the visible area', async ({page}) => {
+        const panel = await mount(page, `
+            <div id="pages" style="display: grid; grid: 300px / auto-flow 100%; overflow-x: scroll">
+                <image-panel autoplay interval="150" transition-duration="0" style="width: 100%"></image-panel>
+                <div></div>
+            </div>`);
+        await setConfig(panel, IMAGES);
+        await expect.poll(() => currentIndex(panel)).toBe(0);
+        await record(panel, 'hold', 'resume');
+
+        // Stop a pixel short first, as the end of a smooth scroll does
+        await page.evaluate(async () => {
+            const pages = document.querySelector('#pages');
+            for (const left of [pages.clientWidth - 1, pages.clientWidth])
+            {
+                pages.scrollLeft = left;
+                for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+            }
+        });
+        expect(await panel.evaluate(el => el.getBoundingClientRect().right)).toBe(0);
+        await expect.poll(() => events(page)).toEqual([{type: 'hold', detail: {trigger: 'offscreen'}}]);
+        const index = await currentIndex(panel);
+        await page.waitForTimeout(400);
+        expect(await currentIndex(panel)).toBe(index);
+
+        await watchNextChange(panel);
+        await page.evaluate(() => document.querySelector('#pages').scrollLeft = 0);
+        await expect.poll(() => nextChange(page)).toBe((index + 1) % IMAGES.length);
+        expect(await events(page)).toContainEqual({type: 'resume', detail: {trigger: 'offscreen'}});
+    });
+
     test('pauses on hover only when pause-on-hover is set', async ({page}) => {
         const panel = await mount(page, '<image-panel autoplay pause-on-hover interval="150" transition-duration="0"></image-panel>');
         await setConfig(panel, IMAGES);
