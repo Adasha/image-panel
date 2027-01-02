@@ -9,6 +9,7 @@ Versions are targets, not promises. Anything that changes the shape of the API (
 | **0.8** | The rewrite | Released. See the [changelog](CHANGELOG.md#080---2026-11-14). |
 | **0.9** | Input and focus | [Swipe](#swipe), [focal point](#focal-point). Also: works under a strict CSP. |
 | **0.10** | Slides, long-running displays and loading | [Per-slide interval](#per-slide-interval), [format sources](#format-sources), [reloading the config](#reloading-the-config), [placeholders](#placeholders), [Save-Data](#save-data) |
+| **0.11** | Playback control | [Reduced motion and autoplay](#reduced-motion-and-autoplay) (breaking), [button commands](#button-commands), [states in CSS](#states-in-css), [your own holds](#your-own-holds), [before the script loads](#before-the-script-loads) |
 | **1.0** | Stable API | [API review and freeze](#10-api-review-and-freeze) |
 | **1.x** | Additive | [Custom transitions](#custom-transitions), [clock sync](#clock-sync), [focus area](#focus-area), [points of interest](#points-of-interest), [video slides](#video-slides) (undecided) |
 
@@ -91,6 +92,80 @@ Respect the user's request to save data, in line with the performance goal.
 
 - When `navigator.connection.saveData` is true: no background preload of the next slide, and no `metadata` header fetches.
 - No new API, but noted in the README. Possibly a `preload` attribute later if anyone needs to control it directly.
+
+---
+
+## 0.11: Playback control
+
+These came from using the panel twice on one site (0.9.0): a full-screen slideshow, and a strip of stills inside a link, each with a pause button. Both needed the same page code round them. The first two items would remove most of it, and nothing here depends on 0.10, so they can be brought forward.
+
+### Reduced motion and autoplay
+
+With `prefers-reduced-motion: reduce`, slides cut instead of fading and `motion` is off, but the panel still advances by itself. A page that wants it to start paused has to set `autoplay="false"` before the element upgrades, which means delaying the import until that has run.
+
+- Under reduced motion, `autoplay` (attribute, property or config) doesn't start playback. The first slide shows, `playing` is `false`, and no `play` event fires.
+- `play()` still works, so a visitor can start it with the page's own button. Slides then cut, as now.
+- **Breaking:** panels that rely on advancing under reduced motion stop doing so. List it under **Changed** with a migration note.
+- **Decisions before starting:**
+  - An opt-out for picture frames and installations, where nobody can press play (for example `autoplay="always"`), and how it's written in the JSON.
+  - Whether a panel that's already playing pauses when the preference is turned on, and which `trigger` that reports.
+- **Done when:** the attribute, property and config all start paused under reduced motion, `play()` starts them, the opt-out works, and there are tests. `docs/accessibility.md` and `docs/configuration.md` say so.
+
+### Button commands
+
+Every page with a pause button writes the same click handler. The [Invoker Commands API](https://developer.mozilla.org/en-US/docs/Web/API/Invoker_Commands_API) lets a plain button do it, without the panel gaining any UI:
+
+```html
+<image-panel id="photos" src="slideshow.json"></image-panel>
+<button commandfor="photos" command="--toggle">Pause</button>
+```
+
+- The panel listens for `command` on itself and handles `--toggle`, `--play`, `--pause`, `--next` and `--prev`. Custom commands have to start with `--`. Unknown ones are ignored.
+- It calls the same code as the methods. Events report a `trigger` of `'command'`, so a page can tell a visitor's button from its own code.
+- The label and icon stay with the page, since wording is UI. [States in CSS](#states-in-css) covers the icon. The label still needs `play` and `pause` listeners: document that, with an example.
+- Baseline since December 2025 (Chrome 135, Firefox 144, Safari 26.2). In older browsers the button does nothing, so the docs should keep the click-handler version as the fallback.
+- **Done when:** each command works from a button, with tests in Chromium and Firefox, and the minimal controls example in the docs uses it.
+
+### States in CSS
+
+Whether the panel is playing is only available to JavaScript, so a page has to copy it into an attribute to style its own controls.
+
+- Custom states, set through the `ElementInternals` the panel already has: `:state(playing)` while `playing` is true, and `:state(held)` while a hold is suspending it.
+- They match on the panel itself, and a button elsewhere can follow them with `:has()`:
+
+  ```css
+  .viewer:has(image-panel:state(playing)) .icon-play { display: none; }
+  ```
+- Kept in step with `playing` and the holds, including `held` being set while the panel starts offscreen.
+- **Decision before starting:** whether `held` applies only while playing (matching the `hold` event) or whenever any hold is on.
+- **Done when:** both states follow play, pause, hold and resume, with tests, and `docs/styling.md` lists them.
+
+### Your own holds
+
+The panel holds when focus is inside it. When the panel is inside a link, focus is on the link, so it keeps advancing: a keyboard visitor can press Enter just after the slide has changed, and a page that acts on `currentSlide` opens the wrong thing.
+
+- `hold(reason)` and `release(reason)` methods, on top of the holds the panel already tracks. `hold` and `resume` events report the reason as their `trigger`. `playing` stays `true`, as with the built-in holds.
+- **Decisions before starting:**
+  - How to keep a page's reasons apart from the built-in ones (`'focus'`, `'hover'`, `'swipe'`, `'hidden'`, `'offscreen'`), so a page can't release those.
+  - Whether the panel should also hold by itself when a link or button round it has focus. That would fix this case with no page code.
+- **Done when:** a page's hold stops the countdown and motion, releasing it carries on from where it was, it combines with the built-in holds, and there are tests.
+
+### Before the script loads
+
+Docs only, so it can be done at any time. The rule in `docs/getting-started.md` hides every child image but the first. The first then shows at its natural size until the panel upgrades, or for good if the script fails, rather than filling the box.
+
+- Extend the snippet to size the panel and its first image:
+
+  ```css
+  image-panel:not(:defined) {
+      display: block;
+
+      > img { width: 100%; height: 100%; object-fit: cover; }
+      > img:not(:first-child) { display: none; }
+  }
+  ```
+- Say that the first image should be the one worth showing on its own, and that any image can be `loading="lazy"`, the first included, when the panel is well down the page.
+- **Done when:** with the script blocked, the first image fills the panel's box in the demo page.
 
 ---
 
