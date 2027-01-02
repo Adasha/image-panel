@@ -4,6 +4,10 @@ All notable changes to image-panel are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- A panel scrolled exactly out of view, such as one on the neighbouring page of a full-width horizontal scroller, kept advancing and loading images, because its edge still touched the visible area. It's now held as `'offscreen'`.
+
 ## [0.9.1] - 2026-12-29
 
 ### Fixed

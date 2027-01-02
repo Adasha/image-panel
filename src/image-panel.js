@@ -183,7 +183,12 @@ export class ImagePanel extends HTMLElement
     #drag = null;           // the pointer pressed on a swipe panel: {id, x, y, moves, dragging}
 
     #ownTabindex = false;
-    #intersection = new IntersectionObserver(([entry]) => this.#setHold('offscreen', !entry.isIntersecting), {rootMargin: '200px'});
+    // Not isIntersecting, which is also true when the edges only touch, as with a panel one page along in a scroller.
+    // The ratio compared has to be the threshold, or the last change to cross it might not be reported.
+    #intersection = new IntersectionObserver(
+        ([entry]) => this.#setHold('offscreen', entry.intersectionRatio < 0.01),
+        {rootMargin: '200px', threshold: 0.01}
+    );
     #mutation = new MutationObserver(() => (!this.#source || this.#source === 'children') && this.#readChildren());
     // Covering depends on the panel's shape, and can't be worked out at all while it has no size
     #resize = new ResizeObserver(() => this.#recover());
